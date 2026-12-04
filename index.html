@@ -160,7 +160,7 @@ async function dashRows(table,dateCol,from,to,cols='*'){const {data,error}=await
 function localISODate(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 async function renderDailyDetails(){
  const chosen=window.dailyDetailsDate||localISODate();
- formArea.innerHTML='<div class="row no-print" style="margin-bottom:14px"><div><label>जिस तारीख का पूरा हिसाब देखना है</label><input id="dailyDetailsDate" type="date" value="'+chosen+'" onchange="loadDailyDetails(this.value)"></div><div style="align-self:end;display:flex;gap:8px"><button class="gold" onclick="loadDailyDetails(document.getElementById(\\'dailyDetailsDate\\').value)">पूरा विवरण देखें</button><button class="light" onclick="printDailyDetails()">Print / PDF</button></div></div><div id="dailyDetailsContent"><div class="dash-empty">दिन का विवरण लोड हो रहा है...</div></div>';
+ formArea.innerHTML='<div class="row no-print" style="margin-bottom:14px"><div><label>जिस तारीख का पूरा हिसाब देखना है</label><input id="dailyDetailsDate" type="date" value="'+chosen+'" onchange="loadDailyDetails(this.value)"></div><div style="align-self:end;display:flex;gap:8px"><button class="gold" onclick="loadDailyDetails(document.getElementById(\'dailyDetailsDate\').value)">पूरा विवरण देखें</button><button class="light" onclick="printDailyDetails()">Print / PDF</button></div></div><div id="dailyDetailsContent"><div class="dash-empty">दिन का विवरण लोड हो रहा है...</div></div>';
  await loadDailyDetails(chosen);
 }
 async function loadDailyDetails(date){
