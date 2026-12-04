@@ -50,10 +50,11 @@ footer{text-align:center;color:#728099;padding:25px;font-size:12px}
 </div></div>
 <div class="nav" id="nav"></div>
 <div class="panel"><div class="row"><div><h2 id="modtitle" style="margin:0;color:#102b50">Dashboard</h2><p id="moddesc" class="muted"></p></div><button class="light" onclick="refresh()">Refresh</button></div>
-<div id="formarea"></div><div class="tablewrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+<div id="sharetools" class="row no-print" style="justify-content:flex-end;margin:8px 0 12px"><button type="button" class="gold" onclick="shareCurrentPDF()">PDF बनाकर WhatsApp पर Share करें</button></div><div id="formarea"></div><div class="tablewrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
 <div id="status" class="muted" style="margin-top:10px"></div></div>
 </div>
 <footer>Blue & Gold Edition • Data is stored in your separate Sri Ram Auto Supabase project</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" referrerpolicy="no-referrer"></script>
 <script>
 const SUPABASE_URL='https://wtzyhtckqzyhmcwyjghg.supabase.co';
 const SUPABASE_KEY='sb_publishable_VKnWEPoQYC15u0Rjd_G1gw_3OCWilCF';
@@ -219,7 +220,38 @@ function printCombinedMonth(){document.title='SRI RAM AUTO Monthly Abstract '+se
 async function changeMonth(v){if(!v)return;selectedMonth=v;await refresh()}
 function printMonth(){document.title='SRI RAM AUTO - '+selectedMonth;window.print()}
 async function saveMonthlyArchive(){try{const uid=(await db.auth.getUser()).data.user?.id;if(!uid)throw new Error('Login session nahi mila');const from=selectedMonth+'-01';const d=new Date(from+'T00:00:00');d.setMonth(d.getMonth()+1);const to=d.toISOString().slice(0,10);const [lr,br,dr]=await Promise.all([db.from('sri_ram_auto_logbook').select('*').gte('work_date',from).lt('work_date',to),db.from('sri_ram_auto_company_bills').select('*').gte('bill_month',from).lt('bill_month',to),db.from('sri_ram_auto_diesel_entries').select('*').gte('entry_date',from).lt('entry_date',to)]);if(lr.error)throw lr.error;if(br.error)throw br.error;if(dr.error)throw dr.error;const payload={month:selectedMonth,logbook:lr.data||[],bill_abstract:br.data||[],diesel:dr.data||[],saved_at:new Date().toISOString()};const {error}=await db.from('sri_ram_auto_monthly_archives').upsert({user_id:uid,month_key:selectedMonth,archive_data:payload,archived_at:new Date().toISOString()},{onConflict:'user_id,month_key'});if(error)throw error;statusEl.textContent=selectedMonth+' ka Logbook aur Bill Abstract archive save ho gaya.';statusEl.className='success'}catch(e){statusEl.textContent='Archive save nahi hua: '+(e.message||e);statusEl.className='msg'}}
-async function refresh(){if(current==='dashboard'){await renderDashboard();return}const m=modules.find(x=>x.key===current);if(!m?.table)return;let q=db.from(m.table).select('*');if(current==='sri_ram_auto_logbook'||current==='sri_ram_auto_company_bills'){const col=current==='sri_ram_auto_logbook'?'work_date':'bill_month';const from=selectedMonth+'-01',d=new Date(from+'T00:00:00');d.setMonth(d.getMonth()+1);q=q.gte(col,from).lt(col,d.toISOString().slice(0,10));}let data,error;try{({data,error}=await q.order(m.key==='sri_ram_auto_monthly_archives'?'archived_at':'created_at',{ascending:false}).limit(500));}catch(err){statusEl.textContent=err.message||String(err);statusEl.className='msg';return}if(error){statusEl.textContent=error.message;statusEl.className='msg';return}const cols=m.fields.map(f=>f[0]);tableHead.innerHTML='<tr>'+cols.map(c=>`<th>${esc(c.replaceAll('_',' ').toUpperCase())}</th>`).join('')+'<th class="no-print">Action</th></tr>';tableBody.innerHTML=(data||[]).map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c])}</td>`).join('')}<td class="no-print"><button class="danger" onclick="removeRow('${m.key}','${r.id}')">Delete</button></td></tr>`).join('');if(['sri_ram_auto_logbook','sri_ram_auto_company_bills'].includes(current)){const summary=document.getElementById('monthSummary');if(summary)summary.textContent=selectedMonth+' • '+(current==='sri_ram_auto_logbook'?'Logbook':'Bill Abstract')+' • कुल रिकॉर्ड: '+data.length;}statusEl.textContent=`${data.length} records loaded.`}
+
+async function shareCurrentPDF(){
+ const phone=prompt('जिस मोबाइल नंबर पर PDF भेजना है, country code सहित नंबर डालें। उदाहरण: 91XXXXXXXXXX');
+ if(phone===null)return;
+ const digits=phone.replace(/\\D/g,'');
+ if(digits.length<10||digits.length>15){alert('कृपया सही मोबाइल नंबर country code सहित डालें।');return}
+ if(typeof html2pdf==='undefined'){alert('PDF सुविधा लोड नहीं हुई। इंटरनेट कनेक्शन जांचें और दोबारा प्रयास करें।');return}
+ const source=document.querySelector('#app > .panel:last-of-type');
+ if(!source){alert('वर्तमान पेज नहीं मिला।');return}
+ const clone=source.cloneNode(true);
+ clone.querySelectorAll('.no-print,#sharetools,button,form input,form select,form textarea').forEach(el=>el.remove());
+ clone.style.cssText='background:#fff;color:#111;padding:16px;width:1100px;max-width:none;font-family:Arial,sans-serif';
+ clone.querySelectorAll('table').forEach(t=>{t.style.width='100%';t.style.borderCollapse='collapse';t.querySelectorAll('th,td').forEach(c=>{c.style.border='1px solid #9aa5b5';c.style.padding='5px';c.style.fontSize='10px';c.style.color='#111'});});
+ const holder=document.createElement('div');holder.style.cssText='position:fixed;left:-12000px;top:0;background:#fff;z-index:-1';holder.appendChild(clone);document.body.appendChild(holder);
+ const moduleName=(document.getElementById('modtitle')?.textContent||'Report').replace(/[^a-z0-9 -]/gi,'').trim().replace(/\\s+/g,'_');
+ const fileName='Sri_Ram_Auto_'+moduleName+'_'+(new Date().toISOString().slice(0,10))+'.pdf';
+ try{
+  const worker=html2pdf().set({margin:8,filename:fileName,image:{type:'jpeg',quality:0.96},html2canvas:{scale:1.5,useCORS:true,backgroundColor:'#ffffff',windowWidth:1200},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'}});
+  const blob=await worker.from(clone).outputPdf('blob');
+  const file=new File([blob],fileName,{type:'application/pdf'});
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:'Sri Ram Auto PDF',text:'Sri Ram Auto report'});
+  }else{
+   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=fileName;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   const msg=encodeURIComponent('Sri Ram Auto report PDF download ho gayi hai. Kripya attached PDF dekhein.');
+   window.open('https://wa.me/'+digits+'?text='+msg,'_blank');
+   alert('PDF download ho gayi hai. WhatsApp chat khulne par downloaded PDF ko attach karke Send karein.');
+  }
+ }catch(e){if(e?.name!=='AbortError')alert('PDF share nahi ho payi: '+(e.message||e))}
+ finally{holder.remove()}
+}
+\nasync function refresh(){if(current==='dashboard'){await renderDashboard();return}const m=modules.find(x=>x.key===current);if(!m?.table)return;let q=db.from(m.table).select('*');if(current==='sri_ram_auto_logbook'||current==='sri_ram_auto_company_bills'){const col=current==='sri_ram_auto_logbook'?'work_date':'bill_month';const from=selectedMonth+'-01',d=new Date(from+'T00:00:00');d.setMonth(d.getMonth()+1);q=q.gte(col,from).lt(col,d.toISOString().slice(0,10));}let data,error;try{({data,error}=await q.order(m.key==='sri_ram_auto_monthly_archives'?'archived_at':'created_at',{ascending:false}).limit(500));}catch(err){statusEl.textContent=err.message||String(err);statusEl.className='msg';return}if(error){statusEl.textContent=error.message;statusEl.className='msg';return}const cols=m.fields.map(f=>f[0]);tableHead.innerHTML='<tr>'+cols.map(c=>`<th>${esc(c.replaceAll('_',' ').toUpperCase())}</th>`).join('')+'<th class="no-print">Action</th></tr>';tableBody.innerHTML=(data||[]).map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c])}</td>`).join('')}<td class="no-print"><button class="danger" onclick="removeRow('${m.key}','${r.id}')">Delete</button></td></tr>`).join('');if(['sri_ram_auto_logbook','sri_ram_auto_company_bills'].includes(current)){const summary=document.getElementById('monthSummary');if(summary)summary.textContent=selectedMonth+' • '+(current==='sri_ram_auto_logbook'?'Logbook':'Bill Abstract')+' • कुल रिकॉर्ड: '+data.length;}statusEl.textContent=`${data.length} records loaded.`}
 async function removeRow(t,id){if(!confirm('क्या यह रिकॉर्ड delete करना है?'))return;try{const {error}=await db.from(t).delete().eq('id',id);statusEl.textContent=error?.message||'Record deleted';statusEl.className=error?'msg':'success';if(!error)refresh()}catch(err){statusEl.textContent=err.message||String(err);statusEl.className='msg'}}
 db.auth.getSession().then(({data})=>{if(data.session)boot()});
 </script></body></html>
