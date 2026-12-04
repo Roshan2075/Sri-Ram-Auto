@@ -79,6 +79,7 @@ if(window.supabase && window.supabase.createClient){
 const modules=[
 {key:'dashboard',title:'Master Dashboard',table:null,desc:'वाहन का मुख्य विवरण और वित्तीय सारांश'},
 {key:'monthly_print',title:'Monthly Combined Print',table:null,desc:'एक ही पेज पर Bill Abstract, Logbook और Diesel Register'},
+{key:'daily_details',title:'Daily Complete Details',table:null,desc:'किसी एक तारीख का Logbook, KM, Hours, Driver Payment, Diesel और खर्च एक जगह देखें'},
 {key:'sri_ram_auto_logbook',title:'Daily Logbook',desc:'Date, Start KM, End KM, Time Start, Time End, OT Hours और Signature',fields:[['work_date','Date','date',1],['start_km','Start KM','number',1],['end_km','End KM','number',1],['time_start','Time Start','time'],['time_end','Time End','time'],['ot_hours','OT Hours','number'],['user_signature','User Signature','text'],['remarks','Remarks','text']]},
 {key:'sri_ram_auto_diesel_entries',title:'Diesel Register',desc:'Company से मिले diesel litres दर्ज करें।',fields:[['entry_date','Date','date',1],['litres_supplied','Litres Supplied','number',1],['rate_per_litre','Rate / Litre','number'],['supplied_by','Supplied By','text'],['reference_no','Reference No.','text'],['remarks','Remarks','text']]},
 {key:'sri_ram_auto_drivers',title:'Driver Details',desc:'Driver profile और monthly salary.',fields:[['driver_name','Driver Name','text',1],['mobile','Mobile','tel'],['address','Address','text'],['monthly_salary','Monthly Salary','number'],['joining_date','Joining Date','date'],['notes','Notes','text']]},
@@ -144,6 +145,7 @@ function buildNav(){const visible=modules.filter(m=>!driverKeys.includes(m.key)&
 async function openDriverFolder(){if(!driverUnlocked){const entered=prompt('Driver Folder खोलने के लिए password डालें');if(entered===null)return;try{const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(entered));const hash=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');if(hash!=='5ec766abf8bd7f4327b749d27a718e942cefdd651162ce528f630515a477a3a0'){alert('गलत password');return}}catch(e){alert('Password check नहीं हो पाया। Secure browser में खोलें।');return}driverUnlocked=true;}buildNav();const first=driverKeys.includes(current)?current:driverKeys[0];await selectModule(first)}
 async function selectModule(k){current=k;buildNav();const m=modules.find(x=>x.key===k);modTitle.textContent=m.title;modDesc.textContent=m.desc||'';formArea.innerHTML='';tableHead.innerHTML='';tableBody.innerHTML='';statusEl.textContent='';
 if(k==='monthly_print'){await renderCombinedMonth();return}
+if(k==='daily_details'){await renderDailyDetails();return}
 if(k==='dashboard'){await renderDashboard();return}
 if(!m.table){return}
 const monthMode=['sri_ram_auto_logbook','sri_ram_auto_company_bills'].includes(k);
@@ -155,6 +157,40 @@ await refresh();if(driverKeys.includes(k))buildNav()}
 const fmtMoney=v=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:0});
 const dashMonthLabel=v=>{const [y,m]=v.split('-');return new Date(Number(y),Number(m)-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'})};
 async function dashRows(table,dateCol,from,to,cols='*'){const {data,error}=await db.from(table).select(cols).gte(dateCol,from).lt(dateCol,to).limit(1000);if(error)throw error;return data||[]}
+function localISODate(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+async function renderDailyDetails(){
+ const chosen=window.dailyDetailsDate||localISODate();
+ formArea.innerHTML='<div class="row no-print" style="margin-bottom:14px"><div><label>जिस तारीख का पूरा हिसाब देखना है</label><input id="dailyDetailsDate" type="date" value="'+chosen+'" onchange="loadDailyDetails(this.value)"></div><div style="align-self:end;display:flex;gap:8px"><button class="gold" onclick="loadDailyDetails(document.getElementById(\\'dailyDetailsDate\\').value)">पूरा विवरण देखें</button><button class="light" onclick="printDailyDetails()">Print / PDF</button></div></div><div id="dailyDetailsContent"><div class="dash-empty">दिन का विवरण लोड हो रहा है...</div></div>';
+ await loadDailyDetails(chosen);
+}
+async function loadDailyDetails(date){
+ if(!date)return;window.dailyDetailsDate=date;
+ const target=document.getElementById('dailyDetailsContent');if(target)target.innerHTML='<div class="dash-empty">रिकॉर्ड खोजे जा रहे हैं...</div>';
+ const specs=[['sri_ram_auto_logbook','work_date'],['sri_ram_auto_diesel_entries','entry_date'],['sri_ram_auto_driver_payments','payment_date'],['sri_ram_auto_driver_attendance','attendance_date'],['sri_ram_auto_expenses','expense_date'],['sri_ram_auto_maintenance','service_date']];
+ try{
+  const results=await Promise.all(specs.map(async x=>{const q=await db.from(x[0]).select('*').eq(x[1],date).limit(500);if(q.error)throw new Error(x[0]+': '+q.error.message);return q.data||[]}));
+  const logs=results[0],diesel=results[1],payments=results[2],attendance=results[3],expenses=results[4],maintenance=results[5];
+  const km=logs.reduce((a,r)=>a+Math.max(0,Number(r.end_km||0)-Number(r.start_km||0)),0);
+  const ot=logs.reduce((a,r)=>a+Number(r.ot_hours||0),0);
+  const hours=logs.reduce((a,r)=>{if(!r.time_start||!r.time_end)return a;const p=String(r.time_start).split(':').map(Number),q=String(r.time_end).split(':').map(Number);if(p.length<2||q.length<2||p.concat(q).some(Number.isNaN))return a;let n=q[0]*60+q[1]-p[0]*60-p[1];if(n<0)n+=1440;return a+n/60},0);
+  const litres=diesel.reduce((a,r)=>a+Number(r.litres_supplied||0),0),paid=payments.reduce((a,r)=>a+Number(r.amount||0),0),exp=expenses.reduce((a,r)=>a+Number(r.amount||0),0),maint=maintenance.reduce((a,r)=>a+Number(r.amount||0),0);
+  const money=v=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+  const section=(title,rows)=>{if(!rows.length)return '<div class="dash-panel"><h3>'+title+'</h3><div class="dash-empty">इस तारीख का कोई रिकॉर्ड नहीं है।</div></div>';const cols=[...new Set(rows.flatMap(r=>Object.keys(r)))].filter(k=>!['id','user_id','created_at','updated_at'].includes(k));return '<div class="dash-panel"><h3 style="margin:0 0 10px;color:#102b50;font-size:15px">'+title+' · '+rows.length+' रिकॉर्ड</h3><div class="tablewrap"><table><thead><tr>'+cols.map(c=>'<th>'+esc(c.replaceAll('_',' ').toUpperCase())+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></div>'};
+  const el=document.getElementById('dailyDetailsContent');if(!el)return;
+  el.innerHTML='<div id="dailyDetailsPrint" class="print-sheet"><h2 style="text-align:center;color:#102b50">SRI RAM AUTO — DAILY COMPLETE DETAILS</h2><p style="text-align:center">गाड़ी: CG13BG9017 · तारीख: '+esc(date)+'</p><div class="dash-kpis">'+
+   '<div class="dash-card"><div class="k-label">कुल चली हुई दूरी</div><div class="k-value">'+km.toLocaleString('en-IN')+' KM</div><div class="k-note">'+logs.length+' लॉगबुक एंट्री</div></div>'+
+   '<div class="dash-card"><div class="k-label">ड्यूटी के घंटे</div><div class="k-value">'+hours.toFixed(2)+' Hrs</div><div class="k-note">Start/End Time से गणना</div></div>'+
+   '<div class="dash-card"><div class="k-label">ओवरटाइम</div><div class="k-value">'+ot.toFixed(2)+' Hrs</div><div class="k-note">दर्ज OT Hours</div></div>'+
+   '<div class="dash-card"><div class="k-label">डीजल</div><div class="k-value">'+litres.toFixed(2)+' L</div><div class="k-note">'+diesel.length+' डीजल एंट्री</div></div>'+
+   '<div class="dash-card"><div class="k-label">ड्राइवर भुगतान</div><div class="k-value">'+money(paid)+'</div><div class="k-note">'+payments.length+' भुगतान एंट्री</div></div>'+
+   '<div class="dash-card"><div class="k-label">अन्य खर्च</div><div class="k-value">'+money(exp)+'</div><div class="k-note">'+expenses.length+' खर्च एंट्री</div></div>'+
+   '<div class="dash-card"><div class="k-label">मेंटेनेंस खर्च</div><div class="k-value">'+money(maint)+'</div><div class="k-note">'+maintenance.length+' रिकॉर्ड</div></div></div>'+
+   '<div class="dash-section-title"><h3>इस तारीख का पूरा रिकॉर्ड</h3></div><div class="dash-grid">'+section('लॉगबुक',logs)+section('डीजल रजिस्टर',diesel)+section('ड्राइवर भुगतान',payments)+section('ड्राइवर उपस्थिति',attendance)+section('अन्य खर्च',expenses)+section('मेंटेनेंस',maintenance)+'</div>'+
+   '<p class="muted" style="font-size:10px">नोट: यहाँ वही विवरण दिखेगा जो संबंधित रजिस्टर में इसी तारीख पर सेव किया गया है।</p></div>';
+ }catch(e){const el=document.getElementById('dailyDetailsContent');if(el)el.innerHTML='<div class="dash-empty">विवरण लोड नहीं हुआ: '+esc(e.message||e)+'<br>कृपया Refresh करके दोबारा प्रयास करें।</div>'}
+}
+function printDailyDetails(){document.title='SRI RAM AUTO Daily Details '+(window.dailyDetailsDate||'');window.print()}
+
 async function renderDashboard(){
  const [y,m]=selectedMonth.split('-').map(Number),from=`${selectedMonth}-01`,endDate=new Date(y,m,1),to=`${endDate.getFullYear()}-${String(endDate.getMonth()+1).padStart(2,'0')}-01`;
  formArea.innerHTML=`<div class="dashboard-hero"><h2>Welcome to Sri Ram Auto</h2><p>आपके वाहन का पूरा संचालन, मासिक कमाई और खर्च — एक ही जगह पर। अपने रिकॉर्ड को अपडेट रखें और महीने की स्थिति तुरंत देखें।</p><div class="hero-meta"><span class="hero-chip">🚘 CG13BG9017 • Bolero Neo Plus</span><span class="hero-chip">📍 NTPC Lara</span><span class="hero-chip">📅 ${dashMonthLabel(selectedMonth)}</span></div></div><div class="row no-print" style="margin-bottom:12px"><div><label>Dashboard Month</label><input type="month" value="${selectedMonth}" onchange="changeDashboardMonth(this.value)"></div><div style="align-self:end;display:flex;justify-content:flex-end"><button class="light" onclick="renderDashboard()">↻ Refresh Dashboard</button></div></div><div id="dashContent"><div class="dash-empty">Dashboard data load ho raha hai...</div></div>`;
@@ -196,6 +232,7 @@ async function renderDashboard(){
   </div>
   <div class="dash-section-title"><h3>Quick Access</h3><span class="muted" style="font-size:11px">Open a module</span></div>
   <div class="dash-panel"><div class="dash-actions">
+   <button class="dash-action" onclick="selectModule('daily_details')">📅 Daily Complete Details<span>पूरे दिन का हिसाब देखें</span></button>
    <button class="dash-action" onclick="selectModule('sri_ram_auto_logbook')">📘 Daily Logbook<span>Daily KM & overtime</span></button>
    <button class="dash-action" onclick="selectModule('sri_ram_auto_company_bills')">🧾 Bill Abstract<span>Monthly company bill</span></button>
    <button class="dash-action" onclick="selectModule('sri_ram_auto_diesel_entries')">⛽ Diesel Register<span>Fuel received details</span></button>
