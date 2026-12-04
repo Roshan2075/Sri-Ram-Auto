@@ -34,12 +34,11 @@ footer{text-align:center;color:#728099;padding:25px;font-size:12px}
 .print-only{display:none}.print-sheet{background:#fff}.print-sheet table{min-width:0;width:100%;border-collapse:collapse}.print-sheet th,.print-sheet td{border:1px solid #9aa5b5}.driver-subnav{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 14px}
 </style></head>
 <body>
-<header><div><h1>SRI RAM AUTO</h1><small>VEHICLE MANAGEMENT • NTPC LARA</small></div><div id="userbar" class="hidden"><span id="useremail"></span> &nbsp; <button class="light" onclick="logout()">Logout</button></div></header>
+<header><div><h1>SRI RAM AUTO</h1><small>VEHICLE MANAGEMENT • NTPC LARA</small></div><div id="userbar" class="hidden"><span id="useremail">Shared Access Active</span> &nbsp; <button class="light" onclick="logout()">Logout</button></div></header>
 <div id="loginview" class="wrap login panel">
-<h2>Secure Login</h2><p class="muted">अपने अकाउंट से लॉगिन करें। पहली बार उपयोग कर रहे हैं तो Create Account चुनें।</p>
-<label>Email</label><input id="email" type="email" placeholder="आपका email">
-<label>Password</label><input id="password" type="password" placeholder="Password">
-<div class="row" style="margin-top:16px"><button onclick="login()">Login</button><button class="gold" onclick="signup()">Create Account</button></div>
+<h2>Secure Password Login</h2><p class="muted">वेबसाइट खोलने के लिए साझा Password दर्ज करें।</p>
+<label>Password</label><input id="password" type="password" placeholder="अपना Password दर्ज करें" autocomplete="current-password">
+<div class="row" style="margin-top:16px"><button class="gold" onclick="login()">Unlock Website</button></div>
 <div id="loginmsg" class="msg"></div>
 </div>
 <div id="app" class="wrap hidden">
@@ -58,13 +57,11 @@ footer{text-align:center;color:#728099;padding:25px;font-size:12px}
 <script>
 const SUPABASE_URL='https://wtzyhtckqzyhmcwyjghg.supabase.co';
 const SUPABASE_KEY='sb_publishable_VKnWEPoQYC15u0Rjd_G1gw_3OCWilCF';
-const emailInput=document.getElementById('email');
 const passwordInput=document.getElementById('password');
 const loginMsg=document.getElementById('loginmsg');
 const loginView=document.getElementById('loginview');
 const appView=document.getElementById('app');
 const userBar=document.getElementById('userbar');
-const userEmail=document.getElementById('useremail');
 const navEl=document.getElementById('nav');
 const modTitle=document.getElementById('modtitle');
 const modDesc=document.getElementById('moddesc');
@@ -100,23 +97,26 @@ const driverKeys=['sri_ram_auto_drivers','sri_ram_auto_driver_attendance','sri_r
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function login(){
   if(!db){showMsg('Login service load nahi hua. Internet connection check karke page refresh karein.',false);return;}
-  const em=emailInput.value.trim(), pw=passwordInput.value;
-  if(!em||!pw){showMsg('Email aur Password dono bhariye.',false);return;}
-  try{const {error}=await db.auth.signInWithPassword({email:em,password:pw});
-  showMsg(error?.message||'Login successful',!error);if(!error)await boot();}catch(err){showMsg('Login error: '+(err.message||err),false)}
-}
-async function signup(){
-  if(!db){showMsg('Login service load nahi hua. Internet connection check karke page refresh karein.',false);return;}
-  const em=emailInput.value.trim(), pw=passwordInput.value;
-  if(!em||!pw){showMsg('Pehle Email aur Password bhariye, phir Create Account dabaiye.',false);return;}
-  if(pw.length<6){showMsg('Password kam se kam 6 characters ka hona chahiye.',false);return;}
-  try{const {data,error}=await db.auth.signUp({email:em,password:pw});
-  showMsg(error?.message||(data.session?'Account created':'Account request bhej di gayi. Email confirmation required ho sakta hai.'),!error);
-  if(data.session)await boot();}catch(err){showMsg('Account error: '+(err.message||err),false)}
+  const pw=passwordInput.value;
+  if(!pw){showMsg('Password bhariye.',false);return;}
+  try{
+    const gate=await fetch(SUPABASE_URL+'/functions/v1/sri-ram-shared-login',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},
+      body:JSON.stringify({password:pw})
+    });
+    const gateData=await gate.json().catch(()=>({}));
+    if(!gate.ok||gateData.ok!==true){showMsg(gateData.error||'Invalid password',false);return;}
+    const {error}=await db.auth.signInWithPassword({email:'rdansena25@gmail.com',password:pw});
+    if(error){showMsg('Password verify ho gaya, lekin session nahi bana. Admin se sampark karein.',false);return;}
+    passwordInput.value='';
+    showMsg('Access granted',true);
+    await boot();
+  }catch(err){showMsg('Login service se connection nahi ho paya. Internet check karke dobara try karein.',false)}
 }
 function showMsg(s,ok){loginMsg.textContent=s;loginMsg.className=ok?'msg success':'msg'}
 async function logout(){await db.auth.signOut();appView.classList.add('hidden');loginView.classList.remove('hidden');userBar.classList.add('hidden')}
-async function boot(){const {data:{user}}=await db.auth.getUser();if(!user)return;loginView.classList.add('hidden');appView.classList.remove('hidden');userBar.classList.remove('hidden');userEmail.textContent=user.email;buildNav();await selectModule('dashboard')}
+async function boot(){const {data:{user}}=await db.auth.getUser();if(!user)return;loginView.classList.add('hidden');appView.classList.remove('hidden');userBar.classList.remove('hidden');userEmail.textContent='Shared Access Active';buildNav();await selectModule('dashboard')}
 function buildNav(){const visible=modules.filter(m=>!driverKeys.includes(m.key)&&m.key!=='monthly_print');const printBtn=`<button class="${current==='monthly_print'?'active':''}" onclick="selectModule('monthly_print')">Monthly Combined Print</button>`;const driverBtn=`<button class="${driverKeys.includes(current)?'active':''}" onclick="openDriverFolder()">Driver Folder 🔒</button>`;navEl.innerHTML=visible.map(m=>`<button class="${m.key===current?'active':''}" onclick="selectModule('${m.key}')">${m.title}</button>`).join('')+printBtn+driverBtn; if(driverUnlocked){const box=document.getElementById('driversubnav');if(box)box.innerHTML=driverKeys.map(k=>{const m=modules.find(x=>x.key===k);return `<button class="light" onclick="selectModule('${k}')">${m.title}</button>`}).join('')}}
 async function openDriverFolder(){if(!driverUnlocked){const entered=prompt('Driver Folder खोलने के लिए password डालें');if(entered===null)return;try{const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(entered));const hash=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');if(hash!=='5ec766abf8bd7f4327b749d27a718e942cefdd651162ce528f630515a477a3a0'){alert('गलत password');return}}catch(e){alert('Password check नहीं हो पाया। Secure browser में खोलें।');return}driverUnlocked=true;}buildNav();const first=driverKeys.includes(current)?current:driverKeys[0];await selectModule(first)}
 async function selectModule(k){current=k;buildNav();const m=modules.find(x=>x.key===k);modTitle.textContent=m.title;modDesc.textContent=m.desc||'';formArea.innerHTML='';tableHead.innerHTML='';tableBody.innerHTML='';statusEl.textContent='';
