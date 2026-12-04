@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SRI RAM AUTO | Vehicle Management</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>window.addEventListener("error",function(e){const box=document.getElementById("loginmsg");if(box && !window.supabase) box.textContent="Login service load nahi hua. Internet connection check karke page refresh karein.";});</script>
+<style>
+:root{--navy:#071b36;--navy2:#102b50;--gold:#d6ad55;--bg:#f3f6fb;--ink:#182338;--muted:#6b7890}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px Arial,sans-serif;color:var(--ink)}
+header{background:linear-gradient(120deg,var(--navy),var(--navy2));color:#fff;padding:20px 24px;border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:22px;letter-spacing:1px}header small{color:#e8d5a5}.wrap{max-width:1200px;margin:22px auto;padding:0 16px}
+.panel{background:#fff;border:1px solid #e2e8f0;border-radius:13px;padding:18px;box-shadow:0 5px 18px #0b21400b;margin-bottom:18px}
+.login{max-width:440px;margin:8vh auto}.login h2{color:var(--navy)}
+input,select,textarea{width:100%;padding:11px;border:1px solid #ccd5e2;border-radius:8px;font:inherit;background:#fff}
+label{font-size:13px;font-weight:bold;color:#46536a;display:block;margin:10px 0 5px}
+button{border:0;border-radius:8px;padding:11px 16px;background:var(--navy);color:#fff;font-weight:bold;cursor:pointer}
+button.gold{background:var(--gold);color:#17243a}button.light{background:#e9eef6;color:var(--navy)}button.danger{background:#a52d35}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.nav button{background:#e4eaf2;color:#132947}.nav button.active{background:var(--gold);color:#132947}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.stat{background:linear-gradient(140deg,#0b2344,#173a63);color:white;border-radius:12px;padding:17px}.stat b{font-size:22px;display:block;margin-top:7px;color:#f1d58f}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:700px}th,td{padding:10px;border-bottom:1px solid #e6ebf2;text-align:left}th{background:#f0f3f8;color:#253a59}
+.tablewrap{overflow:auto;margin-top:14px}.muted{color:var(--muted)}.hidden{display:none!important}.msg{margin-top:12px;color:#a52d35}.success{color:#16804b}
+footer{text-align:center;color:#728099;padding:25px;font-size:12px}
+
+.dashboard-hero{position:relative;overflow:hidden;background:linear-gradient(120deg,#071b36 0%,#123b67 62%,#1c5278 100%);color:#fff;border-radius:18px;padding:25px;margin-bottom:16px;box-shadow:0 12px 28px #071b3622}
+.dashboard-hero:after{content:"";position:absolute;width:230px;height:230px;border:1px solid #ffffff22;border-radius:50%;right:-55px;top:-100px;box-shadow:0 0 0 28px #ffffff08,0 0 0 58px #ffffff06}
+.dashboard-hero h2{font-size:25px;margin:0 0 8px;color:#fff}.dashboard-hero p{margin:0;color:#d8e4f2;max-width:650px;line-height:1.5}.dashboard-hero .hero-meta{display:flex;gap:9px;flex-wrap:wrap;margin-top:17px}.hero-chip{background:#ffffff16;border:1px solid #ffffff25;border-radius:30px;padding:7px 11px;font-size:12px;color:#fff}
+.dash-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 11px}.dash-section-title h3{margin:0;color:#102b50;font-size:16px}.dash-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.dash-card{background:#fff;border:1px solid #e5eaf1;border-radius:14px;padding:15px;box-shadow:0 4px 14px #102b5009;min-width:0}.dash-card .k-label{font-size:12px;color:#6b7890;font-weight:700}.dash-card .k-value{font-size:23px;font-weight:800;color:#102b50;margin:8px 0 4px;overflow-wrap:anywhere}.dash-card .k-note{font-size:11px;color:#7a879a}.dash-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#f7edda;color:#8b6825;font-size:18px;margin-bottom:10px}.dash-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:13px}.dash-panel{background:#fff;border:1px solid #e5eaf1;border-radius:14px;padding:16px;box-shadow:0 4px 14px #102b5009;min-width:0}.dash-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.dash-action{background:#f6f8fb;border:1px solid #e4eaf2;color:#163454;text-align:left;border-radius:11px;padding:12px;cursor:pointer;font-weight:700;min-height:67px}.dash-action span{display:block;font-size:11px;color:#75839a;font-weight:400;margin-top:5px}.dash-action:hover{border-color:#d6ad55;background:#fffaf0}.dash-meter{height:9px;border-radius:20px;background:#edf1f6;overflow:hidden;margin:8px 0 5px}.dash-meter>i{display:block;height:100%;background:linear-gradient(90deg,#d6ad55,#f0d58f);border-radius:20px}.dash-list{display:grid;gap:9px}.dash-list-row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #edf0f5;padding:8px 0;font-size:12px}.dash-list-row:last-child{border:0}.dash-empty{padding:16px;text-align:center;color:#7a879a;background:#f7f9fc;border-radius:10px;font-size:12px}
+@media(max-width:850px){.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-grid{grid-template-columns:1fr}}
+@media(max-width:520px){.dashboard-hero{padding:19px}.dashboard-hero h2{font-size:21px}.dash-kpis{gap:8px}.dash-card{padding:12px}.dash-card .k-value{font-size:19px}.dash-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){header{padding:16px}h1{font-size:18px}.wrap{margin:12px auto}.panel{padding:13px}}
+@media print{header,#loginview,.nav,#userbar,footer,.no-print{display:none!important}body{background:#fff}.wrap{max-width:none;margin:0;padding:0}.panel{border:0;box-shadow:none;padding:0}table{min-width:0;font-size:9px}th,td{padding:3px 4px}.print-sheet{display:block!important;page-break-inside:avoid}.print-sheet h2{font-size:15px;margin:5px 0}.print-sheet h3{font-size:11px;margin:5px 0}.print-sheet table{font-size:8px;margin-bottom:8px}.print-sheet th,.print-sheet td{padding:2px 3px}.print-sheet .print-section{page-break-inside:avoid}#combinedPrint{zoom:.72}}@page{size:A4 landscape;margin:7mm}}
+.print-only{display:none}.print-sheet{background:#fff}.print-sheet table{min-width:0;width:100%;border-collapse:collapse}.print-sheet th,.print-sheet td{border:1px solid #9aa5b5}.driver-subnav{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 14px}
+</style></head>
+<body>
+<header><div><h1>SRI RAM AUTO</h1><small>VEHICLE MANAGEMENT • NTPC LARA</small></div><div id="userbar" class="hidden"><span id="useremail"></span> &nbsp; <button class="light" onclick="logout()">Logout</button></div></header>
+<div id="loginview" class="wrap login panel">
+<h2>Secure Login</h2><p class="muted">अपने अकाउंट से लॉगिन करें। पहली बार उपयोग कर रहे हैं तो Create Account चुनें।</p>
+<label>Email</label><input id="email" type="email" placeholder="आपका email">
+<label>Password</label><input id="password" type="password" placeholder="Password">
+<div class="row" style="margin-top:16px"><button onclick="login()">Login</button><button class="gold" onclick="signup()">Create Account</button></div>
+<div id="loginmsg" class="msg"></div>
+</div>
+<div id="app" class="wrap hidden">
+<div class="panel"><div class="stats">
+<div class="stat">Vehicle <b>CG13BG9017</b><small>Mahindra Bolero Neo Plus</small></div>
+<div class="stat">Monthly Rent <b>₹35,000</b><small>P.E. ERECTORS PVT. LTD.</small></div>
+<div class="stat">Overtime Rate <b>₹97 / hr</b><small>12 duty hours included daily</small></div>
+<div class="stat">Mileage <b>10 km / litre</b><small>Diesel reconciliation, no auto deduction</small></div>
+</div></div>
+<div class="nav" id="nav"></div>
+<div class="panel"><div class="row"><div><h2 id="modtitle" style="margin:0;color:#102b50">Dashboard</h2><p id="moddesc" class="muted"></p></div><button class="light" onclick="refresh()">Refresh</button></div>
+<div id="formarea"></div><div class="tablewrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+<div id="status" class="muted" style="margin-top:10px"></div></div>
+</div>
+<footer>Blue & Gold Edition • Data is stored in your separate Sri Ram Auto Supabase project</footer>
+<script>
+const SUPABASE_URL='https://wtzyhtckqzyhmcwyjghg.supabase.co';
+const SUPABASE_KEY='sb_publishable_VKnWEPoQYC15u0Rjd_G1gw_3OCWilCF';
+const emailInput=document.getElementById('email');
+const passwordInput=document.getElementById('password');
+const loginMsg=document.getElementById('loginmsg');
+const loginView=document.getElementById('loginview');
+const appView=document.getElementById('app');
+const userBar=document.getElementById('userbar');
+const userEmail=document.getElementById('useremail');
+const navEl=document.getElementById('nav');
+const modTitle=document.getElementById('modtitle');
+const modDesc=document.getElementById('moddesc');
+const formArea=document.getElementById('formarea');
+const tableHead=document.getElementById('thead');
+const tableBody=document.getElementById('tbody');
+const statusEl=document.getElementById('status');
+let db=null;
+if(window.supabase && window.supabase.createClient){
+  db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+}else{
+  loginMsg.textContent='Login service load nahi hua. Internet connection check karke page refresh karein.';
+}
+const modules=[
+{key:'dashboard',title:'Master Dashboard',table:null,desc:'वाहन का मुख्य विवरण और वित्तीय सारांश'},
+{key:'monthly_print',title:'Monthly Combined Print',table:null,desc:'एक ही पेज पर Bill Abstract, Logbook और Diesel Register'},
+{key:'sri_ram_auto_logbook',title:'Daily Logbook',desc:'Date, Start KM, End KM, Time Start, Time End, OT Hours और Signature',fields:[['work_date','Date','date',1],['start_km','Start KM','number',1],['end_km','End KM','number',1],['time_start','Time Start','time'],['time_end','Time End','time'],['ot_hours','OT Hours','number'],['user_signature','User Signature','text'],['remarks','Remarks','text']]},
+{key:'sri_ram_auto_diesel_entries',title:'Diesel Register',desc:'Company से मिले diesel litres दर्ज करें।',fields:[['entry_date','Date','date',1],['litres_supplied','Litres Supplied','number',1],['rate_per_litre','Rate / Litre','number'],['supplied_by','Supplied By','text'],['reference_no','Reference No.','text'],['remarks','Remarks','text']]},
+{key:'sri_ram_auto_drivers',title:'Driver Details',desc:'Driver profile और monthly salary.',fields:[['driver_name','Driver Name','text',1],['mobile','Mobile','tel'],['address','Address','text'],['monthly_salary','Monthly Salary','number'],['joining_date','Joining Date','date'],['notes','Notes','text']]},
+{key:'sri_ram_auto_driver_attendance',title:'Driver Attendance',desc:'Daily attendance: present, absent, leave या half day.',fields:[['attendance_date','Date','date',1],['status','Status','select:present,absent,leave,half_day',1],['remarks','Remarks','text']]},
+{key:'sri_ram_auto_driver_payments',title:'Salary & Advance',desc:'Driver salary, advance और अन्य भुगतान.',fields:[['payment_date','Payment Date','date',1],['payment_type','Payment Type','select:salary,advance,other',1],['amount','Amount','number',1],['month_key','Month (YYYY-MM)','text'],['payment_mode','Payment Mode','text'],['reference_no','Reference No.','text'],['remarks','Remarks','text']]},
+{key:'sri_ram_auto_maintenance',title:'Maintenance Register',desc:'Service, repair और maintenance खर्च.',fields:[['service_date','Service Date','date',1],['category','Category','text',1],['description','Description','text'],['odometer_km','Odometer KM','number'],['amount','Amount','number'],['vendor_name','Vendor','text'],['next_service_date','Next Service','date'],['remarks','Remarks','text']]},
+{key:'sri_ram_auto_expenses',title:'Other Expenses',desc:'वाहन के अन्य खर्च दर्ज करें।',fields:[['expense_date','Date','date',1],['category','Category','text',1],['description','Description','text'],['amount','Amount','number',1],['payment_mode','Payment Mode','text'],['reference_no','Reference No.','text'],['remarks','Remarks','text']]},
+{key:'sri_ram_auto_company_bills',title:'Company Bills',desc:'बिना GST के monthly bill और OT abstract.',fields:[['bill_month','Bill Month','date',1],['bill_number','Bill Number','text'],['bill_date','Bill Date','date'],['monthly_rent','Monthly Rent','number'],['overtime_hours','OT Hours','number'],['overtime_rate','OT Rate','number'],['overtime_amount','OT Amount','number'],['other_amount','Other Amount','number'],['deduction_amount','Deduction','number'],['total_amount','Total Amount','number'],['status','Status: draft/submitted/part_paid/paid','text'],['remarks','Remarks','text']]},
+{key:'sri_ram_auto_company_bill_payments',title:'Bill Payments',desc:'Company से प्राप्त bill payments.',fields:[['payment_date','Payment Date','date',1],['amount','Amount','number',1],['payment_mode','Payment Mode','text'],['reference_no','Reference No.','text'],['remarks','Remarks','text']]},
+{key:'sri_ram_auto_monthly_archives',title:'Monthly Archives',desc:'Month-wise archive records.',fields:[['month_key','Month (YYYY-MM)','text',1],['archive_data','Archive JSON','textarea']]}
+];
+modules.forEach(m=>{ if(m.key!=='dashboard') m.table=m.key; });
+let current='dashboard';
+let selectedMonth=new Date().toISOString().slice(0,7);
+let driverUnlocked=false;
+const driverKeys=['sri_ram_auto_drivers','sri_ram_auto_driver_attendance','sri_ram_auto_driver_payments'];
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function login(){
+  if(!db){showMsg('Login service load nahi hua. Internet connection check karke page refresh karein.',false);return;}
+  const em=emailInput.value.trim(), pw=passwordInput.value;
+  if(!em||!pw){showMsg('Email aur Password dono bhariye.',false);return;}
+  try{const {error}=await db.auth.signInWithPassword({email:em,password:pw});
+  showMsg(error?.message||'Login successful',!error);if(!error)await boot();}catch(err){showMsg('Login error: '+(err.message||err),false)}
+}
+async function signup(){
+  if(!db){showMsg('Login service load nahi hua. Internet connection check karke page refresh karein.',false);return;}
+  const em=emailInput.value.trim(), pw=passwordInput.value;
+  if(!em||!pw){showMsg('Pehle Email aur Password bhariye, phir Create Account dabaiye.',false);return;}
+  if(pw.length<6){showMsg('Password kam se kam 6 characters ka hona chahiye.',false);return;}
+  try{const {data,error}=await db.auth.signUp({email:em,password:pw});
+  showMsg(error?.message||(data.session?'Account created':'Account request bhej di gayi. Email confirmation required ho sakta hai.'),!error);
+  if(data.session)await boot();}catch(err){showMsg('Account error: '+(err.message||err),false)}
+}
+function showMsg(s,ok){loginMsg.textContent=s;loginMsg.className=ok?'msg success':'msg'}
+async function logout(){await db.auth.signOut();appView.classList.add('hidden');loginView.classList.remove('hidden');userBar.classList.add('hidden')}
+async function boot(){const {data:{user}}=await db.auth.getUser();if(!user)return;loginView.classList.add('hidden');appView.classList.remove('hidden');userBar.classList.remove('hidden');userEmail.textContent=user.email;buildNav();await selectModule('dashboard')}
+function buildNav(){const visible=modules.filter(m=>!driverKeys.includes(m.key)&&m.key!=='monthly_print');const printBtn=`<button class="${current==='monthly_print'?'active':''}" onclick="selectModule('monthly_print')">Monthly Combined Print</button>`;const driverBtn=`<button class="${driverKeys.includes(current)?'active':''}" onclick="openDriverFolder()">Driver Folder 🔒</button>`;navEl.innerHTML=visible.map(m=>`<button class="${m.key===current?'active':''}" onclick="selectModule('${m.key}')">${m.title}</button>`).join('')+printBtn+driverBtn; if(driverUnlocked){const box=document.getElementById('driversubnav');if(box)box.innerHTML=driverKeys.map(k=>{const m=modules.find(x=>x.key===k);return `<button class="light" onclick="selectModule('${k}')">${m.title}</button>`}).join('')}}
+async function openDriverFolder(){if(!driverUnlocked){const entered=prompt('Driver Folder खोलने के लिए password डालें');if(entered===null)return;try{const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(entered));const hash=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');if(hash!=='5ec766abf8bd7f4327b749d27a718e942cefdd651162ce528f630515a477a3a0'){alert('गलत password');return}}catch(e){alert('Password check नहीं हो पाया। Secure browser में खोलें।');return}driverUnlocked=true;}buildNav();const first=driverKeys.includes(current)?current:driverKeys[0];await selectModule(first)}
+async function selectModule(k){current=k;buildNav();const m=modules.find(x=>x.key===k);modTitle.textContent=m.title;modDesc.textContent=m.desc||'';formArea.innerHTML='';tableHead.innerHTML='';tableBody.innerHTML='';statusEl.textContent='';
+if(k==='monthly_print'){await renderCombinedMonth();return}
+if(k==='dashboard'){await renderDashboard();return}
+if(!m.table){return}
+const monthMode=['sri_ram_auto_logbook','sri_ram_auto_company_bills'].includes(k);
+if(monthMode){formArea.innerHTML=`<div class="row no-print" style="margin-bottom:14px"><div><label>जिस महीने का विवरण देखना है</label><input type="month" value="${selectedMonth}" onchange="changeMonth(this.value)"></div><div style="align-self:end;display:flex;gap:8px"><button type="button" class="light" onclick="printMonth()">Print / PDF</button><button type="button" class="gold" onclick="saveMonthlyArchive()">Save Monthly Record</button></div></div><p id="monthSummary" class="muted"></p>`;}
+formArea.innerHTML += `<form id="entryform" class="grid no-print" onsubmit="saveEntry(event)">${m.fields.map(f=>`<div><label>${f[1]}${f[3]?' *':''}</label>${f[2].startsWith('select:')?`<select name="${f[0]}" ${f[3]?'required':''}>${f[2].slice(7).split(',').map(v=>`<option value="${v}">${v}</option>`).join('')}</select>`:f[2]==='textarea'?`<textarea name="${f[0]}" rows="2"></textarea>`:`<input name="${f[0]}" type="${f[2]}" ${f[3]?'required':''} ${f[2]==='number'?'step="0.01"':''}>`}</div>`).join('')}<div style="align-self:end"><button type="submit" class="gold">Save Record</button></div></form>`;
+if(driverKeys.includes(k))formArea.innerHTML='<div class="driver-subnav no-print" id="driversubnav"></div>'+formArea.innerHTML;
+await refresh();if(driverKeys.includes(k))buildNav()}
+
+const fmtMoney=v=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:0});
+const dashMonthLabel=v=>{const [y,m]=v.split('-');return new Date(Number(y),Number(m)-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'})};
+async function dashRows(table,dateCol,from,to,cols='*'){const {data,error}=await db.from(table).select(cols).gte(dateCol,from).lt(dateCol,to).limit(1000);if(error)throw error;return data||[]}
+async function renderDashboard(){
+ const [y,m]=selectedMonth.split('-').map(Number),from=`${selectedMonth}-01`,endDate=new Date(y,m,1),to=`${endDate.getFullYear()}-${String(endDate.getMonth()+1).padStart(2,'0')}-01`;
+ formArea.innerHTML=`<div class="dashboard-hero"><h2>Welcome to Sri Ram Auto</h2><p>आपके वाहन का पूरा संचालन, मासिक कमाई और खर्च — एक ही जगह पर। अपने रिकॉर्ड को अपडेट रखें और महीने की स्थिति तुरंत देखें।</p><div class="hero-meta"><span class="hero-chip">🚘 CG13BG9017 • Bolero Neo Plus</span><span class="hero-chip">📍 NTPC Lara</span><span class="hero-chip">📅 ${dashMonthLabel(selectedMonth)}</span></div></div><div class="row no-print" style="margin-bottom:12px"><div><label>Dashboard Month</label><input type="month" value="${selectedMonth}" onchange="changeDashboardMonth(this.value)"></div><div style="align-self:end;display:flex;justify-content:flex-end"><button class="light" onclick="renderDashboard()">↻ Refresh Dashboard</button></div></div><div id="dashContent"><div class="dash-empty">Dashboard data load ho raha hai...</div></div>`;
+ try{
+  const [logs,bills,diesel,expenses,maintenance,attendance,payments]=await Promise.all([
+   dashRows('sri_ram_auto_logbook','work_date',from,to,'work_date,start_km,end_km,ot_hours,time_start,time_end'),
+   dashRows('sri_ram_auto_company_bills','bill_month',from,to,'bill_month,total_amount,overtime_hours,status,bill_number'),
+   dashRows('sri_ram_auto_diesel_entries','entry_date',from,to,'entry_date,litres_supplied,rate_per_litre'),
+   dashRows('sri_ram_auto_expenses','expense_date',from,to,'expense_date,amount,category,description'),
+   dashRows('sri_ram_auto_maintenance','service_date',from,to,'service_date,amount,category,description'),
+   dashRows('sri_ram_auto_driver_attendance','attendance_date',from,to,'attendance_date,status'),
+   dashRows('sri_ram_auto_driver_payments','payment_date',from,to,'payment_date,amount,payment_type')
+  ]);
+  const totalKm=logs.reduce((a,r)=>a+Math.max(0,Number(r.end_km||0)-Number(r.start_km||0)),0);
+  const totalOT=logs.reduce((a,r)=>a+Number(r.ot_hours||0),0);
+  const billValue=bills.reduce((a,r)=>a+Number(r.total_amount||0),0);
+  const dieselL=diesel.reduce((a,r)=>a+Number(r.litres_supplied||0),0);
+  const expenseValue=expenses.reduce((a,r)=>a+Number(r.amount||0),0);
+  const maintenanceValue=maintenance.reduce((a,r)=>a+Number(r.amount||0),0);
+  const driverPaid=payments.reduce((a,r)=>a+Number(r.amount||0),0);
+  const expectedDiesel=totalKm/10, dieselDiff=dieselL-expectedDiesel;
+  const present=attendance.filter(r=>r.status==='present').length;
+  const maxKm=totalKm>0?Math.min(100,totalKm/Math.max(1,logs.length*250)*100):0;
+  const recent=[...logs].sort((a,b)=>String(b.work_date).localeCompare(String(a.work_date))).slice(0,5);
+  const billRows=bills.length?bills.map(b=>`<div class="dash-list-row"><span>${esc(b.bill_number||'Company Bill')} · ${esc(b.bill_month||'')}</span><strong>${fmtMoney(b.total_amount)}</strong></div>`).join(''):'<div class="dash-empty">इस महीने कोई bill entry नहीं है।</div>';
+  const recentRows=recent.length?recent.map(r=>`<div class="dash-list-row"><span>${esc(r.work_date)} · ${esc(r.time_start||'')}–${esc(r.time_end||'')}</span><strong>${Math.max(0,Number(r.end_km||0)-Number(r.start_km||0)).toLocaleString('en-IN')} KM</strong></div>`).join(''):'<div class="dash-empty">इस महीने logbook entry नहीं है।</div>';
+  const dieselPct=expectedDiesel>0?Math.min(100,dieselL/expectedDiesel*100):0;
+  document.getElementById('dashContent').innerHTML=`
+  <div class="dash-kpis">
+   <div class="dash-card"><div class="dash-icon">💰</div><div class="k-label">MONTHLY BILL VALUE</div><div class="k-value">${fmtMoney(billValue)}</div><div class="k-note">${bills.length} bill record(s) · GST excluded</div></div>
+   <div class="dash-card"><div class="dash-icon">🛣️</div><div class="k-label">TOTAL RUNNING</div><div class="k-value">${totalKm.toLocaleString('en-IN')} KM</div><div class="k-note">${logs.length} logbook entries</div></div>
+   <div class="dash-card"><div class="dash-icon">⏱️</div><div class="k-label">OVERTIME HOURS</div><div class="k-value">${totalOT.toLocaleString('en-IN')} Hrs</div><div class="k-note">₹97 per hour rate</div></div>
+   <div class="dash-card"><div class="dash-icon">⛽</div><div class="k-label">DIESEL RECEIVED</div><div class="k-value">${dieselL.toLocaleString('en-IN',{maximumFractionDigits:1})} L</div><div class="k-note">Expected at 10 km/l: ${expectedDiesel.toLocaleString('en-IN',{maximumFractionDigits:1})} L</div></div>
+  </div>
+  <div class="dash-section-title"><h3>Vehicle & Monthly Performance</h3><span class="muted" style="font-size:11px">${dashMonthLabel(selectedMonth)}</span></div>
+  <div class="dash-grid">
+   <div class="dash-panel"><h3 style="margin:0 0 13px;color:#102b50;font-size:15px">Diesel Reconciliation</h3><div style="display:flex;justify-content:space-between;font-size:12px"><span>Required diesel vs received</span><strong>${dieselPct.toFixed(0)}%</strong></div><div class="dash-meter"><i style="width:${dieselPct}%"></i></div><div class="dash-list-row"><span>Expected diesel (KM ÷ 10)</span><strong>${expectedDiesel.toFixed(1)} L</strong></div><div class="dash-list-row"><span>Company supplied</span><strong>${dieselL.toFixed(1)} L</strong></div><div class="dash-list-row"><span>Difference</span><strong style="color:${dieselDiff>=0?'#16804b':'#b33b43'}">${dieselDiff>=0?'+':''}${dieselDiff.toFixed(1)} L</strong></div><p class="muted" style="font-size:10px;margin:9px 0 0">यह केवल तुलना है; कोई diesel amount अपने आप deduct नहीं किया गया है।</p></div>
+   <div class="dash-panel"><h3 style="margin:0 0 13px;color:#102b50;font-size:15px">Monthly Cost Snapshot</h3><div class="dash-list-row"><span>Other expenses</span><strong>${fmtMoney(expenseValue)}</strong></div><div class="dash-list-row"><span>Maintenance</span><strong>${fmtMoney(maintenanceValue)}</strong></div><div class="dash-list-row"><span>Driver payments</span><strong>${fmtMoney(driverPaid)}</strong></div><div class="dash-list-row"><span>Combined recorded outflow</span><strong>${fmtMoney(expenseValue+maintenanceValue+driverPaid)}</strong></div><div class="dash-list-row"><span>Driver present days</span><strong>${present}</strong></div></div>
+  </div>
+  <div class="dash-section-title"><h3>Quick Access</h3><span class="muted" style="font-size:11px">Open a module</span></div>
+  <div class="dash-panel"><div class="dash-actions">
+   <button class="dash-action" onclick="selectModule('sri_ram_auto_logbook')">📘 Daily Logbook<span>Daily KM & overtime</span></button>
+   <button class="dash-action" onclick="selectModule('sri_ram_auto_company_bills')">🧾 Bill Abstract<span>Monthly company bill</span></button>
+   <button class="dash-action" onclick="selectModule('sri_ram_auto_diesel_entries')">⛽ Diesel Register<span>Fuel received details</span></button>
+   <button class="dash-action" onclick="selectModule('sri_ram_auto_maintenance')">🔧 Maintenance<span>Service & repair cost</span></button>
+   <button class="dash-action" onclick="selectModule('sri_ram_auto_expenses')">📊 Other Expenses<span>Vehicle operating cost</span></button>
+   <button class="dash-action" onclick="selectModule('monthly_print')">🖨️ Monthly Print<span>Combined monthly report</span></button>
+  </div></div>
+  <div class="dash-section-title"><h3>Recent Logbook Activity</h3><span class="muted" style="font-size:11px">${recent.length} latest entries</span></div>
+  <div class="dash-grid"><div class="dash-panel"><div class="dash-list">${recentRows}</div></div><div class="dash-panel"><h3 style="margin:0 0 10px;color:#102b50;font-size:15px">Bill Summary</h3><div class="dash-list">${billRows}</div></div></div>
+  <p class="muted" style="font-size:10px;margin:12px 2px">Note: Dashboard totals are calculated from records entered for the selected month. Missing entries will affect the summary.</p>`;
+ }catch(e){const el=document.getElementById('dashContent');if(el)el.innerHTML=`<div class="dash-empty">Dashboard data load नहीं हो पाया: ${esc(e.message||e)}<br>Refresh करके फिर प्रयास करें।</div>`}
+}
+async function changeDashboardMonth(v){if(!v)return;selectedMonth=v;await renderDashboard()}
+async function saveEntry(e){e.preventDefault();const m=modules.find(x=>x.key===current),fd=new FormData(e.target),obj={};for(const [k,v] of fd.entries())if(v!=='')obj[k]=v;if(current==='sri_ram_auto_company_bill_payments'){statusEl.textContent='Bill payment ke liye pehle Company Bills mein bill record banayein; payment ko bill se link karna agle update mein jodega.';return}
+try{const {error}=await db.from(m.table).insert(obj);statusEl.textContent=error?error.message:'Record saved successfully.';statusEl.className=error?'msg':'success';if(!error){e.target.reset();await refresh()}}catch(err){statusEl.textContent=err.message||String(err);statusEl.className='msg'}}
+async function getMonthRows(table,dateCol){const from=selectedMonth+'-01';const d=new Date(from+'T00:00:00');d.setMonth(d.getMonth()+1);const to=d.toISOString().slice(0,10);const {data,error}=await db.from(table).select('*').gte(dateCol,from).lt(dateCol,to).order(dateCol,{ascending:true}).limit(1000);if(error)throw error;return data||[]}
+function printTable(title,rows,cols){return `<div class="print-section"><h3>${title} (${rows.length} records)</h3><table><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c[0]])}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cols.length}">No records for this month</td></tr>`}</tbody></table></div>`}
+async function renderCombinedMonth(){formArea.innerHTML=`<div class="row no-print" style="margin-bottom:14px"><div><label>Month</label><input type="month" value="${selectedMonth}" onchange="changeCombinedMonth(this.value)"></div><div style="align-self:end;display:flex;gap:8px"><button class="gold" onclick="printCombinedMonth()">Print All on One Page</button><button class="light" onclick="saveMonthlyArchive()">Save Monthly Record</button></div></div><div id="combinedPrint" class="print-sheet"><h2 style="text-align:center">SRI RAM AUTO — MONTHLY ABSTRACT</h2><p style="text-align:center">P.E. ERECTORS PVT. LTD. • CG13BG9017 • Month: ${selectedMonth}</p><div id="combinedTables">Loading monthly records...</div><p style="font-size:9px;margin-top:8px">Owner Signature: ____________________ &nbsp;&nbsp;&nbsp; Authorized Signature: ____________________</p></div>`;tableHead.innerHTML='';tableBody.innerHTML='';await loadCombinedTables()}
+async function loadCombinedTables(){try{const [b,l,d]=await Promise.all([getMonthRows('sri_ram_auto_company_bills','bill_month'),getMonthRows('sri_ram_auto_logbook','work_date'),getMonthRows('sri_ram_auto_diesel_entries','entry_date')]);document.getElementById('combinedTables').innerHTML=printTable('BILL ABSTRACT',b,[['bill_number','Bill No.'],['bill_date','Bill Date'],['monthly_rent','Monthly Rent'],['overtime_hours','OT Hours'],['overtime_amount','OT Amount'],['other_amount','Other'],['deduction_amount','Deduction'],['total_amount','Total Amount'],['status','Status']])+printTable('DAILY LOGBOOK',l,[['work_date','Date'],['start_km','Start KM'],['end_km','End KM'],['time_start','Start Time'],['time_end','End Time'],['ot_hours','OT Hours'],['user_signature','Signature']])+printTable('DIESEL REGISTER',d,[['entry_date','Date'],['litres_supplied','Litres'],['rate_per_litre','Rate/L'],['supplied_by','Supplied By'],['reference_no','Reference']]);}catch(e){document.getElementById('combinedTables').textContent='Records load nahi hue: '+(e.message||e)}}
+async function changeCombinedMonth(v){if(!v)return;selectedMonth=v;await renderCombinedMonth()}
+function printCombinedMonth(){document.title='SRI RAM AUTO Monthly Abstract '+selectedMonth;window.print()}
+async function changeMonth(v){if(!v)return;selectedMonth=v;await refresh()}
+function printMonth(){document.title='SRI RAM AUTO - '+selectedMonth;window.print()}
+async function saveMonthlyArchive(){try{const uid=(await db.auth.getUser()).data.user?.id;if(!uid)throw new Error('Login session nahi mila');const from=selectedMonth+'-01';const d=new Date(from+'T00:00:00');d.setMonth(d.getMonth()+1);const to=d.toISOString().slice(0,10);const [lr,br,dr]=await Promise.all([db.from('sri_ram_auto_logbook').select('*').gte('work_date',from).lt('work_date',to),db.from('sri_ram_auto_company_bills').select('*').gte('bill_month',from).lt('bill_month',to),db.from('sri_ram_auto_diesel_entries').select('*').gte('entry_date',from).lt('entry_date',to)]);if(lr.error)throw lr.error;if(br.error)throw br.error;if(dr.error)throw dr.error;const payload={month:selectedMonth,logbook:lr.data||[],bill_abstract:br.data||[],diesel:dr.data||[],saved_at:new Date().toISOString()};const {error}=await db.from('sri_ram_auto_monthly_archives').upsert({user_id:uid,month_key:selectedMonth,archive_data:payload,archived_at:new Date().toISOString()},{onConflict:'user_id,month_key'});if(error)throw error;statusEl.textContent=selectedMonth+' ka Logbook aur Bill Abstract archive save ho gaya.';statusEl.className='success'}catch(e){statusEl.textContent='Archive save nahi hua: '+(e.message||e);statusEl.className='msg'}}
+async function refresh(){if(current==='dashboard'){await renderDashboard();return}const m=modules.find(x=>x.key===current);if(!m?.table)return;let q=db.from(m.table).select('*');if(current==='sri_ram_auto_logbook'||current==='sri_ram_auto_company_bills'){const col=current==='sri_ram_auto_logbook'?'work_date':'bill_month';const from=selectedMonth+'-01',d=new Date(from+'T00:00:00');d.setMonth(d.getMonth()+1);q=q.gte(col,from).lt(col,d.toISOString().slice(0,10));}let data,error;try{({data,error}=await q.order(m.key==='sri_ram_auto_monthly_archives'?'archived_at':'created_at',{ascending:false}).limit(500));}catch(err){statusEl.textContent=err.message||String(err);statusEl.className='msg';return}if(error){statusEl.textContent=error.message;statusEl.className='msg';return}const cols=m.fields.map(f=>f[0]);tableHead.innerHTML='<tr>'+cols.map(c=>`<th>${esc(c.replaceAll('_',' ').toUpperCase())}</th>`).join('')+'<th class="no-print">Action</th></tr>';tableBody.innerHTML=(data||[]).map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c])}</td>`).join('')}<td class="no-print"><button class="danger" onclick="removeRow('${m.key}','${r.id}')">Delete</button></td></tr>`).join('');if(['sri_ram_auto_logbook','sri_ram_auto_company_bills'].includes(current)){const summary=document.getElementById('monthSummary');if(summary)summary.textContent=selectedMonth+' • '+(current==='sri_ram_auto_logbook'?'Logbook':'Bill Abstract')+' • कुल रिकॉर्ड: '+data.length;}statusEl.textContent=`${data.length} records loaded.`}
+async function removeRow(t,id){if(!confirm('क्या यह रिकॉर्ड delete करना है?'))return;try{const {error}=await db.from(t).delete().eq('id',id);statusEl.textContent=error?.message||'Record deleted';statusEl.className=error?'msg':'success';if(!error)refresh()}catch(err){statusEl.textContent=err.message||String(err);statusEl.className='msg'}}
+db.auth.getSession().then(({data})=>{if(data.session)boot()});
+</script></body></html>
