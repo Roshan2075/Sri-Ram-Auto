@@ -116,7 +116,29 @@ async function login(){
 }
 function showMsg(s,ok){loginMsg.textContent=s;loginMsg.className=ok?'msg success':'msg'}
 async function logout(){await db.auth.signOut();appView.classList.add('hidden');loginView.classList.remove('hidden');userBar.classList.add('hidden')}
-async function boot(){const {data:{user}}=await db.auth.getUser();if(!user)return;loginView.classList.add('hidden');appView.classList.remove('hidden');userBar.classList.remove('hidden');userEmail.textContent='Shared Access Active';buildNav();await selectModule('dashboard')}
+let realtimeChannel=null;
+let realtimeRefreshTimer=null;
+function startLiveUpdates(){
+  if(realtimeChannel){db.removeChannel(realtimeChannel);realtimeChannel=null;}
+  const tables=['sri_ram_auto_vehicles','sri_ram_auto_logbook','sri_ram_auto_diesel_entries','sri_ram_auto_drivers','sri_ram_auto_driver_attendance','sri_ram_auto_driver_payments','sri_ram_auto_maintenance','sri_ram_auto_expenses','sri_ram_auto_company_bills','sri_ram_auto_company_bill_payments','sri_ram_auto_monthly_archives'];
+  let channel=db.channel('sri-ram-auto-live-sync');
+  for(const table of tables){
+    channel=channel.on('postgres_changes',{event:'*',schema:'public',table},()=>{
+      if(realtimeRefreshTimer)clearTimeout(realtimeRefreshTimer);
+      realtimeRefreshTimer=setTimeout(async()=>{
+        try{
+          if(current==='monthly_print')await loadCombinedTables();
+          else await refresh();
+        }catch(e){console.warn('Live refresh failed:',e);}
+      },350);
+    });
+  }
+  realtimeChannel=channel.subscribe((state)=>{
+    if(state==='SUBSCRIBED')userEmail.textContent='Shared Access Active • Live Sync';
+    else if(state==='CHANNEL_ERROR'||state==='TIMED_OUT')userEmail.textContent='Shared Access Active • Sync Reconnecting';
+  });
+}
+async function boot(){const {data:{user}}=await db.auth.getUser();if(!user)return;loginView.classList.add('hidden');appView.classList.remove('hidden');userBar.classList.remove('hidden');userEmail.textContent='Shared Access Active • Connecting Live Sync';buildNav();await selectModule('dashboard');startLiveUpdates()}
 function buildNav(){const visible=modules.filter(m=>!driverKeys.includes(m.key)&&m.key!=='monthly_print');const printBtn=`<button class="${current==='monthly_print'?'active':''}" onclick="selectModule('monthly_print')">Monthly Combined Print</button>`;const driverBtn=`<button class="${driverKeys.includes(current)?'active':''}" onclick="openDriverFolder()">Driver Folder 🔒</button>`;navEl.innerHTML=visible.map(m=>`<button class="${m.key===current?'active':''}" onclick="selectModule('${m.key}')">${m.title}</button>`).join('')+printBtn+driverBtn; if(driverUnlocked){const box=document.getElementById('driversubnav');if(box)box.innerHTML=driverKeys.map(k=>{const m=modules.find(x=>x.key===k);return `<button class="light" onclick="selectModule('${k}')">${m.title}</button>`}).join('')}}
 async function openDriverFolder(){if(!driverUnlocked){const entered=prompt('Driver Folder खोलने के लिए password डालें');if(entered===null)return;try{const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(entered));const hash=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');if(hash!=='5ec766abf8bd7f4327b749d27a718e942cefdd651162ce528f630515a477a3a0'){alert('गलत password');return}}catch(e){alert('Password check नहीं हो पाया। Secure browser में खोलें।');return}driverUnlocked=true;}buildNav();const first=driverKeys.includes(current)?current:driverKeys[0];await selectModule(first)}
 async function selectModule(k){current=k;buildNav();const m=modules.find(x=>x.key===k);modTitle.textContent=m.title;modDesc.textContent=m.desc||'';formArea.innerHTML='';tableHead.innerHTML='';tableBody.innerHTML='';statusEl.textContent='';
